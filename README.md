@@ -57,6 +57,8 @@ I know! I know! I hate the AI crap too! But I must admit they can be mildly usef
 
 I did not, however, use DeepSeek to "write" any "code". It was only used for figuring issues out and a part of the diagnostics process. LLMs can't even code very well anyways, programming requires abstract thinking!
 
+Anyone who says LLMs can code is either a marketing agent or an idiot. Whatever the case, ignore those people. (Ideally we'd purse far more **effective** measures against those sorts of charlatans.)
+
 Deepseek did, however, have some very """"interesting"""" suggestions like manually bumping the power management IC's watchdog timer and forcefully using the i2c-mt65xx driver instead of the i2c-mtk one.
 
 Now why did I choose DeepSeek? It's Chinese. That's... Kind of it. Figured if I'm going to use an LLM I might as well choose a Chinese one out of pure unadulterated spite for my evil country.
