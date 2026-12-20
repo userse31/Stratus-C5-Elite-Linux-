@@ -47,6 +47,10 @@ I have tested the custom kernel under Android though. Everything works except:
 
 - **The phone doesn't charge when booted up.** This also sucks, although it might be related to I2C not working so the kernel can't talk to the power management IC. But then like..... If it can't talk to the power management IC, then how the hell is it still able to get the battery percentage!?
 
+# Getting Started/Documentation
+
+Documentation is in the Documentation folder.
+
 # AI Usage
 
 I used DeepSeek to play "25 Questions: Technical Support Edition".
