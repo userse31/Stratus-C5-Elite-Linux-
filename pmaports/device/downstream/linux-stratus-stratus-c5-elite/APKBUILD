@@ -1,0 +1,82 @@
+# Reference: <https://nura.eco/vendorkernel>
+# Kernel config based on: arch/arm/configs/(CHANGEME!)
+maintainer=""
+pkgname=linux-stratus-stratus-c5-elite
+pkgver=4.14.186
+pkgrel=0
+_commit=f34b871adebfd992293dc385640efeec8aaa92e4
+pkgdesc="Stratus C5 Elite kernel fork"
+arch="armv7"
+url="https://kernel.org"
+license="GPL-2.0-only"
+makedepends="
+	android-tools
+	bash
+	bc
+	bison
+	devicepkg-dev
+	elfutils-dev
+	findutils
+	flex
+	linux-headers
+	openssl-dev
+	pahole
+	perl
+	python3
+	gcompat
+	"
+source="
+	$pkgname-$_commit.tar.gz::https://github.com/halamix2/linux-nokia-ant/archive/$_commit.tar.gz
+	config-${pkgname#linux-}.$arch
+	a16s_base_patches.patch
+	stratus_dev_tree.patch
+	xingbangda_jd9161z_lcm_driver.patch
+	clang.tar.gz
+	gcc.tar.xz
+	"
+builddir="$srcdir/linux-nokia-ant-$_commit"
+options="
+	!check
+	!strip
+	!tracedeps
+	pmb:cross-native
+	"
+_outdir="out"
+
+_carch="arm"
+
+# Used internally by pmbootstrap. Don't touch.
+# TODO: Remove once minimum default pmbootstrap version supports
+# kernel packages without '_flavor' and '_config'.
+_config="config-${pkgname#linux-}.$arch"
+_flavor="${pkgname#linux-}"
+
+prepare() {
+	default_prepare
+	REPLACE_GCCH=0
+	. downstreamkernel_prepare
+	#wget https://github.com/picasso09/clang-11.0.1-r383902/archive/861bdd0cd29d9d66aa4f615519b4b47b03ab21d0.tar.gz -O /opt/clang.tar.gz
+	#wget "https://master.dl.sourceforge.net/project/arm-rootfs-ressources/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabihf.tar.xz?viasf=1&fid=d2531f415402dd56&e=1797825830&st=Sng6K7i3j9XwHqOg79aIsw" -O /opt/gcc.tar.xz
+}
+
+build() {
+	unset LDFLAGS
+	make -j4 O="$_outdir" ARCH="$_carch" CC=/home/pmos/build/src/clang-11.0.1-r383902-861bdd0cd29d9d66aa4f615519b4b47b03ab21d0/bin/clang CROSS_COMPILE=/home/pmos/build/src/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabihf/bin/arm-linux-gnueabihf- CLANG_TRIPLE=/home/pmos/build/src/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabihf/bin/arm-linux-gnueabihf- V=1
+	#make O="$_outdir" ARCH="$_carch" CC="${CC:-gcc}" \
+	#	KBUILD_BUILD_VERSION="$((pkgrel + 1 ))"-postmarketOS
+}
+
+package() {
+	downstreamkernel_package "$builddir" "$pkgdir" "$_carch" \
+		"${pkgname#linux-}" "$_outdir"
+}
+
+sha512sums="
+9ff6976ebb12c056efe2944afa0fedcc0bc78a3b50a6e0556a0c9acf6051511b29c90307c4a9c36044870f7daac46ac168a9fd5d48a8252a4d33220254e7ee37  linux-stratus-stratus-c5-elite-f34b871adebfd992293dc385640efeec8aaa92e4.tar.gz
+cae70825bac06654d831e3d0366bb3f9de9c498816d0411904a7aa8635b9dbc8967e3d15eb5dac3b806bb6a34e23ae26732fa4bdb51ffa7eafb36387913e04ec  config-stratus-stratus-c5-elite.armv7
+bdabbb877dff5766b5531c0f5b0bd4ec6285d0342a0248cb839195f858c5e4d3f696d956b7c5f7ce31f1ff440da4aef24c1da49dfa975cec07a610174a7401e3  a16s_base_patches.patch
+00e6fa512940a8d2fe07ab005517be466821aef7bbdf9574ea7fcafad32628a613bdb003d26a755b7db345cf9f7cf1ea3195c40a0c74c5743913b48a1c048f34  stratus_dev_tree.patch
+1eccb379322b4346c27cc22a7c8e13dda57d16c034bde1be90b760addcda70a3f6f00db43e134fd217ee69223b91dddbb86e97010548c24c12c926bd9575859c  xingbangda_jd9161z_lcm_driver.patch
+6bce5688afbe773c95581064ef97ab3ebcf68ed965304b3e667ef6fb12bc124db99afe4e8516824789d22dccd00ede69f45cfc6fff80e2da2bfd9d3f06559a96  clang.tar.gz
+3578c32a9c0868d98264a1c9200b673aa89d9b97514322d40e175e079525f00beb2ca8efeb029656f9df7cfb2149715939c4097b2b3d2e3afa6ff6a4e91e0010  gcc.tar.xz
+"
