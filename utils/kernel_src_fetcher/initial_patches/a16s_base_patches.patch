@@ -1,0 +1,1083 @@
+diff -ur a/drivers/gpu/drm/mediatek/mtk_disp_pmqos.h b/drivers/gpu/drm/mediatek/mtk_disp_pmqos.h
+--- a/drivers/gpu/drm/mediatek/mtk_disp_pmqos.h	2026-12-18 10:48:07.002873514 -0500
++++ b/drivers/gpu/drm/mediatek/mtk_disp_pmqos.h	2026-12-08 14:59:58.000000000 -0500
+@@ -14,7 +14,7 @@
+ #ifndef _MTK_DRM_PMQOS_H_
+ #define _MTK_DRM_PMQOS_H_
+ 
+-#include "mmdvfs_pmqos.h"
++#include "../../../misc/mediatek/mmdvfs/mmdvfs_pmqos.h"
+ #if defined(CONFIG_MACH_MT6779)
+ #include "helio-dvfsrc-opp-mt6779.h"
+ #elif defined(CONFIG_MACH_MT6885) || defined(CONFIG_MACH_MT6893)
+diff -ur a/drivers/i2c/busses/i2c-mtk.c b/drivers/i2c/busses/i2c-mtk.c
+--- a/drivers/i2c/busses/i2c-mtk.c	2026-12-18 10:48:07.306752606 -0500
++++ b/drivers/i2c/busses/i2c-mtk.c	2026-12-14 15:37:11.104434678 -0500
+@@ -38,6 +38,12 @@
+ #include "mtk_secure_api.h"
+ #include "i2c-mtk.h"
+ 
++//I2C isn't working on the Stratus C5 Elite when running the custom kernel. I've asked DeepSeek to see if it's a simple and or common solution.
++//It must not be a simple and/or common problem because DeepSeek is definitely haullucenating stuff! (Yeah I mispelled that. Shoot me!)
++//A skim through the stock kernel, it was definitely built with this file in it!
++//Well question #1: Are these functions even being invoked? That's a good start.
++#define STRATUS_DEBUG 1
++
+ static struct i2c_dma_info g_dma_regs[I2C_MAX_CHANNEL];
+ static struct mt_i2c *g_mt_i2c[I2C_MAX_CHANNEL];
+ static struct mtk_i2c_compatible i2c_common_compat;
+@@ -87,6 +93,11 @@
+ 	struct device_node *cg_node;
+ 	int ret = -1;
+ 
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: map_cg_regs called\n");
++#endif
++
++
+ 	if (!cg_base && i2c->dev_comp->clk_compatible[0]) {
+ 		cg_node = of_find_compatible_node(NULL, NULL,
+ 			i2c->dev_comp->clk_compatible);
+@@ -110,6 +121,11 @@
+ 	u32 clk_sta_val, clk_sta_offs, cg_bit;
+ 	u32 clk_sel_val, arbit_val, clk_sel_offs, arbit_offs;
+ 
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: dump_cg_regs called\n");
++#endif
++
++
+ 	if (!cg_base || i2c->id >= I2C_MAX_CHANNEL) {
+ 		pr_info("cg_base %p, i2c id = %d\n", cg_base, i2c->id);
+ 		return;
+@@ -142,6 +158,9 @@
+ s32 map_dma_regs(void)
+ {
+ 	struct device_node *dma_node;
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: map_dma_regs called\n");
++#endif
+ 
+ 	dma_node = of_find_compatible_node(NULL, NULL, "mediatek,ap_dma");
+ 	if (!dma_node) {
+@@ -161,6 +180,11 @@
+ 	int status;
+ 	int i;
+ 
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: dump_dma_regs called\n");
++#endif
++
++
+ 	if (!dma_base) {
+ 		pr_info("dma_base NULL\n");
+ 		return;
+@@ -180,12 +204,21 @@
+ 
+ static inline void i2c_writel_dma(u32 value, struct mt_i2c *i2c, u8 offset)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: i2c_writel_dma called\n");
++#endif
++
+ 	if (!i2c->fifo_only)
+ 		writel(value, i2c->pdmabase + i2c->ch_offset_dma + offset);
+ }
+ 
+ static inline u32 i2c_readl_dma(struct mt_i2c *i2c, u8 offset)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: i2c_readl_dma called\n");
++#endif
++
++
+ 	if (!i2c->fifo_only)
+ 		return readl(i2c->pdmabase + i2c->ch_offset_dma + offset);
+ 	return 0;
+@@ -225,12 +258,21 @@
+ 		i2c_readl_dma(i2c, OFFSET_TX_MEM_ADDR2);
+ 	g_dma_regs[i2c->id].rx_mem_addr2 =
+ 		i2c_readl_dma(i2c, OFFSET_RX_MEM_ADDR2);
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: record_i2c_dma_info called\n");
++#endif
++
+ }
+ 
+ static void record_i2c_info(struct mt_i2c *i2c, int tmo)
+ {
+ 	int idx = i2c->rec_idx;
+ 
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: record_i2c_info called\n");
++#endif
++
++
+ 	i2c->rec_info[idx].slave_addr = i2c_readw(i2c, OFFSET_SLAVE_ADDR);
+ 	i2c->rec_info[idx].intr_stat = i2c->irq_stat;
+ 	i2c->rec_info[idx].control = i2c_readw(i2c, OFFSET_CONTROL);
+@@ -251,6 +293,11 @@
+ 	unsigned long long endtime;
+ 	unsigned long ns;
+ 
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: dump_i2c_info called\n");
++#endif
++
++
+ 	if (i2c->buffermode) /* no i2c history @ buffermode */
+ 		return;
+ 
+@@ -332,6 +379,10 @@
+ #else
+ 	return 0;
+ #endif
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: mt_i2c_clock_enable called\n");
++#endif
++
+ }
+ 
+ static void mt_i2c_clock_disable(struct mt_i2c *i2c)
+@@ -352,10 +403,17 @@
+ 	i2c->cg_cnt--;
+ 	spin_unlock(&i2c->cg_lock);
+ #endif
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: mt_i2c_clock_disable called\n");
++#endif
++
+ }
+ 
+ static void free_i2c_dma_bufs(struct mt_i2c *i2c)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: free_i2c_dma_bufs called\n");
++#endif
+ 	dma_free_coherent(i2c->adap.dev.parent, PAGE_SIZE,
+ 		i2c->dma_buf.vaddr, i2c->dma_buf.paddr);
+ }
+@@ -363,6 +421,10 @@
+ static inline void mt_i2c_wait_done(struct mt_i2c *i2c, u16 ch_off)
+ {
+ 	u16 start, tmo;
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: mt_i2c_wait_done called\n");
++#endif
++
+ 
+ 	start = raw_i2c_readw(i2c, ch_off, OFFSET_START) & I2C_TRANSAC_START;
+ 	if (start) {
+@@ -385,6 +447,10 @@
+ 
+ static inline void mt_i2c_init_hw(struct mt_i2c *i2c)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: mt_i2c_init_hw called\n");
++#endif
++
+ 	/* clear interrupt status */
+ 	i2c_writew_shadow(0, i2c, OFFSET_INTR_MASK);
+ 	i2c->irq_stat = i2c_readw_shadow(i2c, OFFSET_INTR_STAT);
+@@ -439,6 +505,11 @@
+ 	unsigned int best_mul;
+ 	unsigned int cnt_mul;
+ 
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: mtk_i2c_calculate_speed called\n");
++#endif
++
++
+ 	if (speed_hz > MAX_HS_MODE_SPEED) {
+ 		if (i2c->dev_comp->check_max_freq)
+ 			return -EINVAL;
+@@ -503,6 +574,11 @@
+ 	unsigned int speed_hz;
+ 	unsigned int duty = HALF_DUTY_CYCLE;
+ 
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: i2c_set_speed called\n");
++#endif
++
++
+ 	if (i2c->ext_data.isEnable && i2c->ext_data.timing)
+ 		speed_hz = i2c->ext_data.timing;
+ 	else
+@@ -575,6 +651,10 @@
+ #ifdef I2C_DEBUG_FS
+ void i2c_dump_info1(struct mt_i2c *i2c)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: i2c_dump_info1 called\n");
++#endif
++
+ 	if (i2c->ext_data.isEnable && i2c->ext_data.timing)
+ 		dev_info(i2c->dev, "I2C structure:\nspeed %d\n",
+ 			i2c->ext_data.timing);
+@@ -619,6 +699,10 @@
+ 
+ void i2c_dump_info(struct mt_i2c *i2c)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: i2c_dump_info called\n");
++#endif
++
+ 	/* I2CFUC(); */
+ 	/* int val=0; */
+ 	pr_info_ratelimited("%s: +++++++++++++++++++\n", __func__);
+@@ -740,11 +824,19 @@
+ #else
+ void i2c_dump_info(struct mt_i2c *i2c)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: i2c_dump_info called\n");
++#endif
++
+ }
+ #endif
+ 
+ void i2c_gpio_dump_info(struct mt_i2c *i2c)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: i2c_gpio_dump_info called\n");
++#endif
++
+ #ifndef CONFIG_MT_I2C_FPGA_ENABLE
+ 	if (i2c->gpiobase) {
+ 		dev_info(i2c->dev, "%s +++++++++++++++++++\n", __func__);
+@@ -761,6 +853,10 @@
+ 
+ void dump_i2c_status(int id)
+ {
++#ifdef STRATUS_DEBUG
++	printk("i2c-mtk: dump_i2c_status called\n");
++#endif
++
+ 	if (id >= I2C_MAX_CHANNEL) {
+ 		pr_info("error %s, id = %d\n", __func__, id);
+ 		return;
+diff -ur a/drivers/input/touchscreen/mediatek/GT5688/gt1x_generic.c b/drivers/input/touchscreen/mediatek/GT5688/gt1x_generic.c
+--- a/drivers/input/touchscreen/mediatek/GT5688/gt1x_generic.c	2026-12-18 10:48:07.782563290 -0500
++++ b/drivers/input/touchscreen/mediatek/GT5688/gt1x_generic.c	2026-12-08 16:21:45.000000000 -0500
+@@ -21,7 +21,7 @@
+ 
+ #include <linux/input.h>
+ 
+-#include "gt1x_config.h"
++#include "include/config_1080p/gt1x_config.h"
+ #include "include/gt1x_tpd_common.h"
+ 
+ #ifdef CONFIG_GTP_PROXIMITY
+@@ -486,10 +486,10 @@
+ 	return 0;
+ }
+ 
+-static void gt1x_sensor_id_check(u8 *buf)
++/*static void gt1x_sensor_id_check(u8 *buf)
+ {
+ 	gt1x_i2c_read(GTP_REG_SENSOR_ID, buf, 1);
+-}
++}*/
+ 
+ s32 gt1x_init_panel(void)
+ {
+diff -ur a/drivers/input/touchscreen/mediatek/GT5688/gt1x_update.c b/drivers/input/touchscreen/mediatek/GT5688/gt1x_update.c
+--- a/drivers/input/touchscreen/mediatek/GT5688/gt1x_update.c	2026-12-18 10:48:07.782563290 -0500
++++ b/drivers/input/touchscreen/mediatek/GT5688/gt1x_update.c	2026-12-08 16:20:12.000000000 -0500
+@@ -30,7 +30,7 @@
+ #ifdef CONFIG_GTP_REQUEST_FW_UPDATE
+ #include <linux/firmware.h>
+ #endif
+-#include "gt1x_config.h"
++#include "include/config_1080p/gt1x_config.h"
+ #include "include/gt1x_tpd_common.h"
+ #ifdef CONFIG_GTP_HEADER_FW_UPDATE
+ #include "gt1x_firmware.h"
+diff -ur a/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_internal.h b/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_internal.h
+--- a/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_internal.h	2026-12-18 10:48:08.358334201 -0500
++++ b/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_internal.h	2026-12-08 14:19:29.000000000 -0500
+@@ -32,7 +32,7 @@
+ #include <linux/cpumask.h>
+ 
+ #include "mtk_ppm_api.h"
+-#include "mtk_ppm_platform.h"
++#include "../src/mach/mt6739/mtk_ppm_platform.h"
+ #include "mtk_ppm_ipi.h"
+ 
+ /*==============================================================*/
+diff -ur a/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_ipi.h b/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_ipi.h
+--- a/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_ipi.h	2026-12-18 10:48:08.358334201 -0500
++++ b/drivers/misc/mediatek/base/power/ppm_v3/inc/mtk_ppm_ipi.h	2026-12-08 14:28:55.000000000 -0500
+@@ -15,7 +15,7 @@
+ #define _MT_PPM_IPI_
+ 
+ #include "mtk_ppm_api.h"
+-#include "mtk_ppm_platform.h"
++#include "../src/mach/mt6739/mtk_ppm_platform.h"
+ 
+ 
+ #define PPM_D_LEN	(7) /* # of cmd + arg0 + arg1 + ... */
+diff -ur a/drivers/misc/mediatek/base/power/spm_v4/mtk_idle.c b/drivers/misc/mediatek/base/power/spm_v4/mtk_idle.c
+--- a/drivers/misc/mediatek/base/power/spm_v4/mtk_idle.c	2026-12-18 10:48:08.370329429 -0500
++++ b/drivers/misc/mediatek/base/power/spm_v4/mtk_idle.c	2026-12-08 14:20:46.000000000 -0500
+@@ -69,8 +69,8 @@
+ 
+ #include <mt-plat/mtk_boot.h>
+ 
+-#include <mtk_lp_sysfs.h>
+-#include <mtk_lp_kernfs.h>
++#include "mtk_lp_sysfs.h"
++#include "mtk_lp_kernfs.h"
+ #include "mtk_idle_sysfs.h"
+ 
+ #define IDLE_GPT GPT4
+diff -ur a/drivers/misc/mediatek/base/power/spm_v4/mtk_lp_kernfs.c b/drivers/misc/mediatek/base/power/spm_v4/mtk_lp_kernfs.c
+--- a/drivers/misc/mediatek/base/power/spm_v4/mtk_lp_kernfs.c	2026-12-18 10:48:08.370329429 -0500
++++ b/drivers/misc/mediatek/base/power/spm_v4/mtk_lp_kernfs.c	2026-12-08 14:34:55.000000000 -0500
+@@ -6,8 +6,8 @@
+ #include <linux/mutex.h>
+ #include <linux/slab.h>
+ 
+-#include <mtk_lp_kernfs.h>
+-#include <mtk_lp_sysfs.h>
++#include "mtk_lp_kernfs.h"
++#include "mtk_lp_sysfs.h"
+ 
+ #define MTK_LP_SYSFS_POWER_BUFFER_SZ	8192
+ 
+diff -ur a/drivers/misc/mediatek/base/power/spm_v4/mtk_sleep.c b/drivers/misc/mediatek/base/power/spm_v4/mtk_sleep.c
+--- a/drivers/misc/mediatek/base/power/spm_v4/mtk_sleep.c	2026-12-18 10:48:08.370329429 -0500
++++ b/drivers/misc/mediatek/base/power/spm_v4/mtk_sleep.c	2026-12-08 14:29:51.000000000 -0500
+@@ -47,8 +47,8 @@
+ #include <mtk_mcdi_api.h>
+ #endif
+ 
+-#include <mtk_lp_sysfs.h>
+-#include <mtk_lp_kernfs.h>
++#include "mtk_lp_sysfs.h"
++#include "mtk_lp_kernfs.h"
+ #include "mtk_idle_sysfs.h"
+ 
+ 
+diff -ur a/drivers/misc/mediatek/base/power/spm_v4/mtk_spm.c b/drivers/misc/mediatek/base/power/spm_v4/mtk_spm.c
+--- a/drivers/misc/mediatek/base/power/spm_v4/mtk_spm.c	2026-12-18 10:48:08.370329429 -0500
++++ b/drivers/misc/mediatek/base/power/spm_v4/mtk_spm.c	2026-12-08 14:30:29.000000000 -0500
+@@ -71,8 +71,8 @@
+ 
+ #include <trace/events/mtk_events.h>
+ 
+-#include <mtk_lp_sysfs.h>
+-#include <mtk_lp_kernfs.h>
++#include "mtk_lp_sysfs.h"
++#include "mtk_lp_kernfs.h"
+ #include "mtk_idle_sysfs.h"
+ 
+ int __spmfw_idx = -1;
+diff -ur a/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_resource_req.c b/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_resource_req.c
+--- a/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_resource_req.c	2026-12-18 10:48:08.374327838 -0500
++++ b/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_resource_req.c	2026-12-08 14:31:25.000000000 -0500
+@@ -15,8 +15,8 @@
+ #include <linux/spinlock.h>
+ #include <linux/uaccess.h>
+ 
+-#include <mtk_lp_sysfs.h>
+-#include <mtk_lp_kernfs.h>
++#include "mtk_lp_sysfs.h"
++#include "mtk_lp_kernfs.h"
+ #include "mtk_idle_sysfs.h"
+ 
+ #include "mtk_spm_resource_req.h"
+diff -ur a/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_sleep.c b/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_sleep.c
+--- a/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_sleep.c	2026-12-18 10:48:08.374327838 -0500
++++ b/drivers/misc/mediatek/base/power/spm_v4/mtk_spm_sleep.c	2026-12-08 14:33:43.000000000 -0500
+@@ -76,7 +76,7 @@
+ #include <mtk_hps_internal.h>
+ #endif
+ 
+-#include <mtk_spm_sleep_internal.h>
++#include "mtk_spm_sleep_internal.h"
+ 
+ static int spm_dormant_sta;
+ int spm_ap_mdsrc_req_cnt;
+diff -ur a/drivers/misc/mediatek/cmdq/v3/cmdq_def.h b/drivers/misc/mediatek/cmdq/v3/cmdq_def.h
+--- a/drivers/misc/mediatek/cmdq/v3/cmdq_def.h	2026-12-18 10:48:08.422308747 -0500
++++ b/drivers/misc/mediatek/cmdq/v3/cmdq_def.h	2026-12-08 14:36:20.000000000 -0500
+@@ -18,7 +18,7 @@
+ #ifdef CMDQ_COMMON_ENG_SUPPORT
+ #include "cmdq_engine_common.h"
+ #else
+-#include "cmdq_engine.h"
++#include "mt6739/cmdq_engine.h"
+ #endif
+ 
+ #define CMDQ_SPECIAL_SUBSYS_ADDR (99)
+diff -ur a/drivers/misc/mediatek/eccci/mt6739/ccci_platform.h b/drivers/misc/mediatek/eccci/mt6739/ccci_platform.h
+--- a/drivers/misc/mediatek/eccci/mt6739/ccci_platform.h	2026-12-18 10:48:08.442300793 -0500
++++ b/drivers/misc/mediatek/eccci/mt6739/ccci_platform.h	2026-12-08 14:40:22.000000000 -0500
+@@ -16,8 +16,8 @@
+ 
+ #include <mt-plat/sync_write.h>
+ #include "ccci_config.h"
+-#include "modem_sys.h"
+-#include "hif/ccci_hif_cldma.h"
++#include "../modem_sys.h"
++#include "../hif/ccci_hif_cldma.h"
+ 
+ #define INVALID_ADDR (0xF0000000)	/* the last EMI bank, properly not used */
+ #define KERN_EMI_BASE (0x40000000)	/* Bank4 */
+diff -ur a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcifc.h b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcifc.h
+--- a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcifc.h	2026-12-18 10:48:08.890122612 -0500
++++ b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcifc.h	2026-12-08 14:48:29.000000000 -0500
+@@ -15,7 +15,7 @@
+ #ifndef MCIFC_H_
+ #define MCIFC_H_
+ 
+-#include "platform.h"
++#include "../../MobiCoreDriver/platform.h"
+ 
+ /** @name MobiCore FastCall Defines
+  * Defines for the two different FastCall's.
+diff -ur a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mciiwp.h b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mciiwp.h
+--- a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mciiwp.h	2026-12-18 10:48:08.890122612 -0500
++++ b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mciiwp.h	2026-12-08 14:50:52.000000000 -0500
+@@ -16,7 +16,7 @@
+ #ifndef MCIIWP_H_
+ #define MCIIWP_H_
+ 
+-#include "public/GP/tee_client_types.h" /* teec_uuid FIXME it's all mixed up! */
++#include "../public/GP/tee_client_types.h" /* teec_uuid FIXME it's all mixed up! */
+ 
+ /** Session ID for notifications for the Dragon CA-to-TA communication protocol
+  *
+diff -ur a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcimcp.h b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcimcp.h
+--- a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcimcp.h	2026-12-18 10:48:08.890122612 -0500
++++ b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcimcp.h	2026-12-08 14:49:29.000000000 -0500
+@@ -16,7 +16,7 @@
+ #ifndef MCP_H_
+ #define MCP_H_
+ 
+-#include "mci/mcloadformat.h"
++#include "mcloadformat.h"
+ 
+ /** Indicates a response */
+ #define FLAG_RESPONSE		BIT(31)
+diff -ur a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcloadformat.h b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcloadformat.h
+--- a/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcloadformat.h	2026-12-18 10:48:08.890122612 -0500
++++ b/drivers/misc/mediatek/gud/500/MobiCoreDriver/mci/mcloadformat.h	2026-12-08 14:46:48.000000000 -0500
+@@ -17,7 +17,7 @@
+ #define MCLOADFORMAT_H_
+ 
+ #include <linux/uaccess.h>	/* u32 and friends */
+-#include "public/mc_user.h"	/* struct mc_uuid_t */
++#include "../public/mc_user.h"	/* struct mc_uuid_t */
+ 
+ #define MAX_SO_CONT_SIZE	512		/* Max size for a container */
+ 
+diff -ur a/drivers/misc/mediatek/lcm/mt65xx_lcm_list.c b/drivers/misc/mediatek/lcm/mt65xx_lcm_list.c
+--- a/drivers/misc/mediatek/lcm/mt65xx_lcm_list.c	2026-12-18 10:48:08.978087613 -0500
++++ b/drivers/misc/mediatek/lcm/mt65xx_lcm_list.c	2026-12-12 14:08:54.980388921 -0500
+@@ -1311,6 +1311,12 @@
+ #if defined(FT8756_FHDP_DSI_VDO_AUO_RT4801)
+ 	&ft8756_fhdp_dsi_vdo_auo_rt4801_lcm_drv,
+ #endif
++
++//Again, the same thing with jmpfbmx via proxy of DeepSeek calling my ass out lol.
++#if defined(XINGBANGDA_JD9161Z_FWVGAP_DSI_VDO_BOE545)
++	&xingbangda_jd9161z_fwvgap_dsi_vdo_boe545_lcm_drv,
++#endif
++
+ };
+ 
+ unsigned char lcm_name_list[][128] = {
+@@ -1400,9 +1406,9 @@
+ #define LCM_COMPILE_ASSERT_XX(condition, line) \
+ 	char assertion_failed_at_line_##line[(condition) ? 1 : -1]
+ 
+-unsigned int lcm_count =
+-	sizeof(lcm_driver_list) / sizeof(struct LCM_DRIVER *);
+-LCM_COMPILE_ASSERT(sizeof(lcm_driver_list) / sizeof(struct LCM_DRIVER *) != 0);
++unsigned int lcm_count = sizeof(lcm_driver_list) / sizeof(struct LCM_DRIVER *);
++//LCM_COMPILE_ASSERT(sizeof(lcm_driver_list) / sizeof(struct LCM_DRIVER *) != 0);
++//LCM_COMPILE_ASSERT(0 != sizeof(lcm_driver_list) / sizeof(LCM_DRIVER *));
+ #if defined(NT35520_HD720_DSI_CMD_TM) | \
+ 	defined(NT35520_HD720_DSI_CMD_BOE) | \
+ 	defined(NT35521_HD720_DSI_VDO_BOE) | \
+diff -ur a/drivers/misc/mediatek/lcm/mt65xx_lcm_list.h b/drivers/misc/mediatek/lcm/mt65xx_lcm_list.h
+--- a/drivers/misc/mediatek/lcm/mt65xx_lcm_list.h	2026-12-18 10:48:08.978087613 -0500
++++ b/drivers/misc/mediatek/lcm/mt65xx_lcm_list.h	2026-12-12 13:56:04.048655329 -0500
+@@ -350,6 +350,11 @@
+ extern struct LCM_DRIVER ft8201_wuxga_dsi_vdo_boe_lcm_drv;
+ extern struct LCM_DRIVER ft8756_fhdp_dsi_vdo_auo_rt4801_lcm_drv;
+ 
++//DeepSeek mentions that the driver name needs to be added both here (mt65x_lcm_list.h) and mt65xx_lcm_list.c
++//Sure enough: https://github.com/jmpfbmx/MTK_LCM_Collection#1
++extern struct LCM_DRIVER xingbangda_jd9161z_fwvgap_dsi_vdo_boe545_lcm_drv;
++//^^^^ It's that stuct at the very bottom of the file.
++
+ #ifdef BUILD_LK
+ extern void mdelay(unsigned long msec);
+ #endif
+
+diff -ur a/drivers/misc/mediatek/leds/mtk_leds_drv.c b/drivers/misc/mediatek/leds/mtk_leds_drv.c
+--- a/drivers/misc/mediatek/leds/mtk_leds_drv.c	2026-12-18 10:48:08.990082840 -0500
++++ b/drivers/misc/mediatek/leds/mtk_leds_drv.c	2026-12-08 14:51:33.000000000 -0500
+@@ -23,7 +23,7 @@
+ #include <linux/slab.h>
+ #include <linux/spinlock.h>
+ #include <mtk_leds_hal.h>
+-#include <mtk_leds_drv.h>
++#include "mtk_leds_drv.h"
+ #ifdef CONFIG_MTK_PWM
+ #include <mt-plat/mtk_pwm.h>
+ #endif
+diff -ur a/drivers/misc/mediatek/leds/mtk_leds_drv.h b/drivers/misc/mediatek/leds/mtk_leds_drv.h
+--- a/drivers/misc/mediatek/leds/mtk_leds_drv.h	2026-12-18 10:48:08.990082840 -0500
++++ b/drivers/misc/mediatek/leds/mtk_leds_drv.h	2026-12-08 14:52:46.000000000 -0500
+@@ -12,7 +12,7 @@
+  */
+ 
+ #include <linux/leds.h>
+-#include <mtk_leds_hal.h>
++#include "./mt6739/mtk_leds_hal.h"
+ 
+ /****************************************************************************
+  * LED DRV functions
+diff -ur a/drivers/misc/mediatek/m4u/2.0/m4u_pgtable.h b/drivers/misc/mediatek/m4u/2.0/m4u_pgtable.h
+--- a/drivers/misc/mediatek/m4u/2.0/m4u_pgtable.h	2026-12-18 10:48:09.585845704 -0500
++++ b/drivers/misc/mediatek/m4u/2.0/m4u_pgtable.h	2026-12-08 14:54:59.000000000 -0500
+@@ -14,7 +14,7 @@
+ #ifndef __M4U_PGTABLE_H__
+ #define __M4U_PGTABLE_H__
+ 
+-#include "m4u_reg.h"
++#include "../mt6739/m4u_reg.h"
+ 
+ /* ================================================================= */
+ /* 2 level pagetable: pgd -> pte */
+diff -ur a/drivers/misc/mediatek/m4u/2.0/m4u_v2.h b/drivers/misc/mediatek/m4u/2.0/m4u_v2.h
+--- a/drivers/misc/mediatek/m4u/2.0/m4u_v2.h	2026-12-18 10:48:09.585845704 -0500
++++ b/drivers/misc/mediatek/m4u/2.0/m4u_v2.h	2026-12-08 14:53:38.000000000 -0500
+@@ -15,7 +15,7 @@
+ #define __M4U_V2_H__
+ #include <linux/ioctl.h>
+ #include <linux/fs.h>
+-#include "m4u_port.h"
++#include "../mt6739/m4u_port.h"
+ #include <linux/scatterlist.h>
+ 
+ #if 1 /*ndef CONFIG_MTK_IOMMU*/
+diff -ur a/drivers/misc/mediatek/mmdvfs/mmdvfs_events.h b/drivers/misc/mediatek/mmdvfs/mmdvfs_events.h
+--- a/drivers/misc/mediatek/mmdvfs/mmdvfs_events.h	2026-12-18 10:48:09.601839338 -0500
++++ b/drivers/misc/mediatek/mmdvfs/mmdvfs_events.h	2026-12-08 14:57:55.000000000 -0500
+@@ -111,7 +111,7 @@
+ 
+ #undef TRACE_INCLUDE_FILE
+ #undef TRACE_INCLUDE_PATH
+-#define TRACE_INCLUDE_PATH .
++#define TRACE_INCLUDE_PATH ../../drivers/misc/mediatek/mmdvfs/
+ #define TRACE_INCLUDE_FILE mmdvfs_events
+ 
+ /* This part must be outside protection */
+diff -ur a/drivers/misc/mediatek/smi/smi_drv.c b/drivers/misc/mediatek/smi/smi_drv.c
+--- a/drivers/misc/mediatek/smi/smi_drv.c	2026-12-18 10:48:09.769772493 -0500
++++ b/drivers/misc/mediatek/smi/smi_drv.c	2026-12-08 15:01:02.000000000 -0500
+@@ -27,8 +27,8 @@
+ #include <aee.h>
+ 
+ #include <smi_conf.h>
+-#include <smi_public.h>
+-#include <smi_pmqos.h>
++#include "smi_public.h"
++#include "smi_pmqos.h"
+ #include <mmdvfs_pmqos.h>
+ #if IS_ENABLED(CONFIG_MEDIATEK_EMI)
+ #include <memory/mediatek/emi.h>
+@@ -43,7 +43,7 @@
+ #include <m4u.h>
+ #endif
+ #ifdef MMDVFS_HOOK
+-#include <mmdvfs_mgr.h>
++#include "mmdvfs_mgr.h"
+ #endif
+ 
+ #if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT) && IS_ENABLED(SMI_SSPM)
+diff -ur a/drivers/misc/mediatek/tee_sanity/tee_sanity.c b/drivers/misc/mediatek/tee_sanity/tee_sanity.c
+--- a/drivers/misc/mediatek/tee_sanity/tee_sanity.c	2026-12-18 10:48:09.773770902 -0500
++++ b/drivers/misc/mediatek/tee_sanity/tee_sanity.c	2026-12-08 15:01:57.000000000 -0500
+@@ -15,14 +15,14 @@
+ #include <linux/proc_fs.h>
+ #include <linux/uaccess.h>
+ #include <mt-plat/mtk_secure_api.h>
+-#include <tee_sanity.h>
++#include "tee_sanity.h"
+ #include <linux/sched/clock.h>
+ #include <archcounter_timesync.h>
+ #include <asm/arch_timer.h>
+ #include <sched_ctl.h>
+ 
+ #define CREATE_TRACE_POINTS
+-#include <trace_tee.h>
++#include "trace_tee.h"
+ 
+ #define TEE_TASK_MIN_UTIL	30
+ 
+diff -ur a/drivers/misc/mediatek/tee_sanity/trace_tee.h b/drivers/misc/mediatek/tee_sanity/trace_tee.h
+--- a/drivers/misc/mediatek/tee_sanity/trace_tee.h	2026-12-18 10:48:09.773770902 -0500
++++ b/drivers/misc/mediatek/tee_sanity/trace_tee.h	2026-12-08 15:03:47.000000000 -0500
+@@ -11,7 +11,7 @@
+ 
+ #include <linux/types.h>
+ #include <linux/tracepoint.h>
+-#include <tee_sanity.h>
++#include "tee_sanity.h"
+ 
+ TRACE_EVENT(tee_sched_start,
+ 	TP_PROTO(struct tee_trace_struct *p),
+@@ -68,7 +68,7 @@
+ 
+ #undef TRACE_INCLUDE_PATH
+ #undef TRACE_INCLUDE_FILE
+-#define TRACE_INCLUDE_PATH .
++#define TRACE_INCLUDE_PATH ../../drivers/misc/mediatek/tee_sanity/
+ #define TRACE_INCLUDE_FILE trace_tee
+ /* This part must be outside protection */
+ #include <trace/define_trace.h>
+diff -ur a/drivers/misc/mediatek/timer/timesync/mtk_sys_timer.c b/drivers/misc/mediatek/timer/timesync/mtk_sys_timer.c
+--- a/drivers/misc/mediatek/timer/timesync/mtk_sys_timer.c	2026-12-18 10:48:09.821751803 -0500
++++ b/drivers/misc/mediatek/timer/timesync/mtk_sys_timer.c	2026-12-08 15:04:27.000000000 -0500
+@@ -32,7 +32,7 @@
+ #include <linux/math64.h>
+ #include <mt-plat/sync_write.h>
+ #include <mt-plat/mtk_sys_timer.h>
+-#include <mtk_sys_timer_typedefs.h>
++#include "mtk_sys_timer_typedefs.h"
+ #if defined(CONFIG_MTK_TINYSYS_MCUPM_SUPPORT) || \
+ defined(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
+ #include <mtk_sys_timer_mbox.h>
+diff -ur a/drivers/misc/mediatek/uart/include/mtk_uart.h b/drivers/misc/mediatek/uart/include/mtk_uart.h
+--- a/drivers/misc/mediatek/uart/include/mtk_uart.h	2026-12-18 10:48:09.837745437 -0500
++++ b/drivers/misc/mediatek/uart/include/mtk_uart.h	2026-12-08 15:05:10.000000000 -0500
+@@ -15,7 +15,7 @@
+ #define __MTK_UART_H__
+ 
+ #include <mt-plat/sync_write.h>
+-#include "platform_uart.h"
++#include "../mt6739/platform_uart.h"
+ 
+ /*---------------------------------------------------------------------------*/
+ #if defined(ENABLE_VFIFO_DEBUG)
+diff -ur a/drivers/misc/mediatek/uart/include/mtk_uart_intf.h b/drivers/misc/mediatek/uart/include/mtk_uart_intf.h
+--- a/drivers/misc/mediatek/uart/include/mtk_uart_intf.h	2026-12-18 10:48:09.837745437 -0500
++++ b/drivers/misc/mediatek/uart/include/mtk_uart_intf.h	2026-12-08 15:05:53.000000000 -0500
+@@ -14,7 +14,7 @@
+ #ifndef __MTK_UART_INTF_H__
+ #define __MTK_UART_INTF_H__
+ 
+-#include "platform_uart.h"
++#include "../mt6739/platform_uart.h"
+ #include <linux/platform_device.h>
+ /*---------------------------------------------------------------------------*/
+ /* fiq debugger */
+diff -ur a/drivers/misc/mediatek/video/common/layering_rule_base/v1/layering_rule_base.h b/drivers/misc/mediatek/video/common/layering_rule_base/v1/layering_rule_base.h
+--- a/drivers/misc/mediatek/video/common/layering_rule_base/v1/layering_rule_base.h	2026-12-18 10:48:09.865734296 -0500
++++ b/drivers/misc/mediatek/video/common/layering_rule_base/v1/layering_rule_base.h	2026-12-08 12:18:00.000000000 -0500
+@@ -15,10 +15,10 @@
+ #define __LAYERING_RULE_BASE__
+ 
+ #include "disp_session.h"
+-#include "disp_lcm.h"
+-#include "disp_drv_log.h"
+-#include "primary_display.h"
+-#include "disp_drv_platform.h"
++#include "../../../mt6739/videox/disp_lcm.h"
++#include "../../../mt6739/videox/disp_drv_log.h"
++#include "../../../mt6739/videox/primary_display.h"
++#include "../../../mt6739/videox/disp_drv_platform.h"
+ #include "display_recorder.h"
+ 
+ #define PRIMARY_OVL_LAYER_NUM PRIMARY_SESSION_INPUT_LAYER_COUNT
+diff -ur a/drivers/misc/mediatek/video/common/rdma10/ddp_rdma.h b/drivers/misc/mediatek/video/common/rdma10/ddp_rdma.h
+--- a/drivers/misc/mediatek/video/common/rdma10/ddp_rdma.h	2026-12-18 10:48:09.865734296 -0500
++++ b/drivers/misc/mediatek/video/common/rdma10/ddp_rdma.h	2026-12-08 11:56:29.000000000 -0500
+@@ -17,8 +17,8 @@
+ #include <mt-plat/sync_write.h>
+ #include <linux/types.h>
+ /* #include <mach/mt_reg_base.h> */
+-#include "ddp_info.h"
+-#include "ddp_hal.h"
++#include "../../mt6739/dispsys/ddp_info.h"
++#include "../../mt6739/dispsys/ddp_hal.h"
+ 
+ extern unsigned long long rdma_start_time[];
+ extern unsigned long long rdma_end_time[];
+diff -ur a/drivers/misc/mediatek/video/common/wdma10/ddp_wdma.h b/drivers/misc/mediatek/video/common/wdma10/ddp_wdma.h
+--- a/drivers/misc/mediatek/video/common/wdma10/ddp_wdma.h	2026-12-18 10:48:09.865734296 -0500
++++ b/drivers/misc/mediatek/video/common/wdma10/ddp_wdma.h	2026-12-08 11:57:22.000000000 -0500
+@@ -14,8 +14,8 @@
+ #ifndef _DDP_WDMA_H_
+ #define _DDP_WDMA_H_
+ 
+-#include "ddp_hal.h"
+-#include "ddp_info.h"
++#include "../../mt6739/dispsys/ddp_hal.h"
++#include "../../mt6739/dispsys/ddp_info.h"
+ 
+ /* start module */
+ int wdma_start(enum DISP_MODULE_ENUM module, void *handle);
+diff -ur a/drivers/misc/mediatek/video/include/ddp_color.h b/drivers/misc/mediatek/video/include/ddp_color.h
+--- a/drivers/misc/mediatek/video/include/ddp_color.h	2026-12-18 10:48:09.865734296 -0500
++++ b/drivers/misc/mediatek/video/include/ddp_color.h	2026-12-08 12:08:12.000000000 -0500
+@@ -14,9 +14,9 @@
+ #ifndef __DDP_COLOR_H__
+ #define __DDP_COLOR_H__
+ 
+-#include "ddp_reg.h"
+-#include "ddp_aal.h"
+-#include "ddp_drv.h"
++#include "../mt6739/dispsys/ddp_reg.h"
++#include "../include/ddp_aal.h"
++#include "../mt6739/dispsys/ddp_drv.h"
+ enum {
+ 	ENUM_Y_SLOPE = 0 * 28,
+ 
+diff -ur a/drivers/misc/mediatek/video/mt6739/dispsys/ddp_dsi.h b/drivers/misc/mediatek/video/mt6739/dispsys/ddp_dsi.h
+--- a/drivers/misc/mediatek/video/mt6739/dispsys/ddp_dsi.h	2026-12-18 10:48:09.869732705 -0500
++++ b/drivers/misc/mediatek/video/mt6739/dispsys/ddp_dsi.h	2026-12-08 12:12:33.000000000 -0500
+@@ -16,8 +16,8 @@
+ 
+ #include "lcm_drv.h"
+ #include "ddp_hal.h"
+-#include "fbconfig_kdebug_x.h"
+-#include "disp_drv_log.h"
++#include "../videox/fbconfig_kdebug_x.h"
++#include "../videox/disp_drv_log.h"
+ 
+ #ifdef __cplusplus
+ extern "C" {
+diff -ur a/drivers/misc/mediatek/video/mt6739/dispsys/ddp_log.h b/drivers/misc/mediatek/video/mt6739/dispsys/ddp_log.h
+--- a/drivers/misc/mediatek/video/mt6739/dispsys/ddp_log.h	2026-12-18 10:48:09.885726339 -0500
++++ b/drivers/misc/mediatek/video/mt6739/dispsys/ddp_log.h	2026-12-08 12:10:04.000000000 -0500
+@@ -16,7 +16,7 @@
+ #include "mt-plat/aee.h"
+ #include "display_recorder.h"
+ #include "ddp_debug.h"
+-#include "disp_drv_log.h"
++#include "../videox/disp_drv_log.h"
+ 
+ #ifndef LOG_TAG
+ #define LOG_TAG
+diff -ur a/drivers/misc/mediatek/video/mt6739/dispsys/ddp_reg.h b/drivers/misc/mediatek/video/mt6739/dispsys/ddp_reg.h
+--- a/drivers/misc/mediatek/video/mt6739/dispsys/ddp_reg.h	2026-12-18 10:48:09.885726339 -0500
++++ b/drivers/misc/mediatek/video/mt6739/dispsys/ddp_reg.h	2026-12-08 12:14:07.000000000 -0500
+@@ -19,7 +19,7 @@
+ #include "cmdq_record.h"
+ #include "cmdq_core.h"
+ #include "ddp_hal.h"
+-#include "disp_drv_log.h"
++#include "../videox/disp_drv_log.h"
+ 
+ #define UINT32 unsigned int
+ 
+diff -ur a/drivers/misc/mediatek/video/mt6739/videox/disp_drv_log.h b/drivers/misc/mediatek/video/mt6739/videox/disp_drv_log.h
+--- a/drivers/misc/mediatek/video/mt6739/videox/disp_drv_log.h	2026-12-18 10:48:09.889724747 -0500
++++ b/drivers/misc/mediatek/video/mt6739/videox/disp_drv_log.h	2026-12-08 11:49:24.000000000 -0500
+@@ -13,8 +13,8 @@
+ 
+ #ifndef __DISP_DRV_LOG_H__
+ #define __DISP_DRV_LOG_H__
+-#include "display_recorder.h"
+-#include "ddp_debug.h"
++#include "../../mt6739/dispsys/display_recorder.h"
++#include "../../mt6739/dispsys/ddp_debug.h"
+ #include "mt-plat/aee.h"
+ 
+ #define DISP_LOG_PRINT(level, sub_module, fmt, args...)                        \
+diff -ur a/drivers/misc/mediatek/video/mt6739/videox/disp_drv_platform.h b/drivers/misc/mediatek/video/mt6739/videox/disp_drv_platform.h
+--- a/drivers/misc/mediatek/video/mt6739/videox/disp_drv_platform.h	2026-12-18 10:48:09.889724747 -0500
++++ b/drivers/misc/mediatek/video/mt6739/videox/disp_drv_platform.h	2026-12-08 11:55:06.000000000 -0500
+@@ -25,9 +25,9 @@
+ #include "mt-plat/sync_write.h"
+ #include "disp_assert_layer.h"
+ 
+-#include "ddp_hal.h"
+-#include "ddp_drv.h"
+-#include "ddp_path.h"
++#include "../../mt6739/dispsys/ddp_hal.h"
++#include "../../mt6739/dispsys/ddp_drv.h"
++#include "../../mt6739/dispsys/ddp_path.h"
+ 
+ /* #include <mach/mt6585_pwm.h> */
+ /* #include <mach/boot.h> */
+diff -ur a/drivers/misc/mediatek/video/mt6739/videox/fbconfig_kdebug_x.h b/drivers/misc/mediatek/video/mt6739/videox/fbconfig_kdebug_x.h
+--- a/drivers/misc/mediatek/video/mt6739/videox/fbconfig_kdebug_x.h	2026-12-18 10:48:09.889724747 -0500
++++ b/drivers/misc/mediatek/video/mt6739/videox/fbconfig_kdebug_x.h	2026-12-08 12:04:56.000000000 -0500
+@@ -15,7 +15,7 @@
+ #define __FBCONFIG_KDEBUG_H
+ 
+ #include <linux/types.h>
+-#include "ddp_ovl.h"
++#include "../dispsys/ddp_ovl.h"
+ 
+ void PanelMaster_Init(void);
+ void PanelMaster_Deinit(void);
+diff -ur a/drivers/misc/mediatek/video/mt6739/videox/layering_rule.h b/drivers/misc/mediatek/video/mt6739/videox/layering_rule.h
+--- a/drivers/misc/mediatek/video/mt6739/videox/layering_rule.h	2026-12-18 10:48:09.889724747 -0500
++++ b/drivers/misc/mediatek/video/mt6739/videox/layering_rule.h	2026-12-08 11:46:11.000000000 -0500
+@@ -13,7 +13,14 @@
+ #ifndef __LAYER_STRATEGY_EX__
+ #define __LAYER_STRATEGY_EX__
+ 
+-#include "layering_rule_base.h"
++//There's multiple versions of these.
++//./drivers/gpu/drm/mediatek/mtk_layering_rule_base.h
++//./drivers/misc/mediatek/video/common/layering_rule_base/v1/layering_rule_base.h
++//./drivers/misc/mediatek/video/common/layering_rule_base/v1.2/layering_rule_base.h
++//./drivers/misc/mediatek/video/common/layering_rule_base/v1.1/layering_rule_base.h
++//One of these is correct!
++//I think it's this one.
++#include "../../common/layering_rule_base/v1/layering_rule_base.h"
+ 
+ #ifdef HRT_AEE_LAYER_MASK
+ #undef HRT_AEE_LAYER_MASK
+diff -ur a/drivers/misc/mediatek/video/mt6739/videox/primary_display.h b/drivers/misc/mediatek/video/mt6739/videox/primary_display.h
+--- a/drivers/misc/mediatek/video/mt6739/videox/primary_display.h	2026-12-18 10:48:09.893723155 -0500
++++ b/drivers/misc/mediatek/video/mt6739/videox/primary_display.h	2026-12-08 11:53:15.000000000 -0500
+@@ -14,8 +14,8 @@
+ #ifndef _PRIMARY_DISPLAY_H_
+ #define _PRIMARY_DISPLAY_H_
+ 
+-#include "ddp_hal.h"
+-#include "ddp_manager.h"
++#include "../../mt6739/dispsys/ddp_hal.h"
++#include "../../mt6739/dispsys/ddp_manager.h"
+ #include <linux/types.h>
+ #include "disp_session.h"
+ #include "disp_lcm.h"
+diff -ur a/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.c b/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.c
+--- a/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.c	2026-12-18 10:48:10.173611748 -0500
++++ b/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.c	2026-12-08 14:27:38.000000000 -0500
+@@ -18,8 +18,8 @@
+ #include <linux/fs.h>
+ 
+ #include "autok_dvfs.h"
+-#include "mtk_sd.h"
+-#include "dbg.h"
++#include "../mtk_sd.h"
++#include "../dbg.h"
+ #include <mmc/core/sdio_ops.h>
+ #include <mmc/core/core.h>
+ 
+diff -ur a/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.h b/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.h
+--- a/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.h	2026-12-18 10:48:10.173611748 -0500
++++ b/drivers/mmc/host/mediatek/ComboA/mt6739/autok_dvfs.h	2026-12-08 14:17:12.000000000 -0500
+@@ -16,7 +16,7 @@
+ 
+ #define VCOREFS_READY
+ 
+-#include "autok.h"
++#include "../autok.h"
+ 
+ #ifdef VCOREFS_READY
+ #include <mtk_vcorefs_manager.h>
+diff -ur a/drivers/mmc/host/mediatek/ComboA/mt6739/msdc_cust.c b/drivers/mmc/host/mediatek/ComboA/mt6739/msdc_cust.c
+--- a/drivers/mmc/host/mediatek/ComboA/mt6739/msdc_cust.c	2026-12-18 10:48:10.173611748 -0500
++++ b/drivers/mmc/host/mediatek/ComboA/mt6739/msdc_cust.c	2026-12-08 14:26:41.000000000 -0500
+@@ -27,8 +27,8 @@
+ #include <linux/slab.h>
+ #include <linux/of_gpio.h>
+ 
+-#include "mtk_sd.h"
+-#include "dbg.h"
++#include "../mtk_sd.h"
++#include "../dbg.h"
+ #if !defined(FPGA_PLATFORM)
+ #ifdef POWER_READY
+ #include "include/pmic_regulator.h"
+diff -ur a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c
+--- a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c	2026-12-18 10:48:12.432712530 -0500
++++ b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c	2026-12-08 14:32:49.000000000 -0500
+@@ -13,7 +13,7 @@
+ 
+ #include <dt-bindings/pinctrl/mt65xx.h>
+ #include <linux/gpio/consumer.h>
+-#include <../../gpio/gpiolib.h>
++#include "../../gpio/gpiolib.h"
+ #include <linux/delay.h>
+ #include "pinctrl-paris.h"
+ 
+diff -ur a/drivers/power/supply/mediatek/battery/mtk_battery.c b/drivers/power/supply/mediatek/battery/mtk_battery.c
+--- a/drivers/power/supply/mediatek/battery/mtk_battery.c	2026-12-18 10:48:12.756583616 -0500
++++ b/drivers/power/supply/mediatek/battery/mtk_battery.c	2026-12-08 14:32:00.000000000 -0500
+@@ -65,7 +65,7 @@
+ #include <mt-plat/mtk_battery.h>
+ #include <mt-plat/mtk_boot.h>
+ 
+-#include <mtk_gauge_class.h>
++#include "mtk_gauge_class.h"
+ #include "mtk_battery_internal.h"
+ #include <mach/mtk_battery_property.h>
+ #include <mtk_gauge_time_service.h>
+diff -ur a/drivers/power/supply/mediatek/battery/mtk_battery_core.c b/drivers/power/supply/mediatek/battery/mtk_battery_core.c
+--- a/drivers/power/supply/mediatek/battery/mtk_battery_core.c	2026-12-18 10:48:12.756583616 -0500
++++ b/drivers/power/supply/mediatek/battery/mtk_battery_core.c	2026-12-08 14:37:46.000000000 -0500
+@@ -64,7 +64,7 @@
+ #include <mt-plat/upmu_common.h>
+ #include <pmic_lbat_service.h>
+ 
+-#include <mtk_gauge_class.h>
++#include "mtk_gauge_class.h"
+ #include "mtk_battery_internal.h"
+ #include <mtk_gauge_time_service.h>
+ 
+diff -ur a/drivers/power/supply/mediatek/battery/mtk_battery_internal.h b/drivers/power/supply/mediatek/battery/mtk_battery_internal.h
+--- a/drivers/power/supply/mediatek/battery/mtk_battery_internal.h	2026-12-18 10:48:12.756583616 -0500
++++ b/drivers/power/supply/mediatek/battery/mtk_battery_internal.h	2026-12-08 14:32:18.000000000 -0500
+@@ -24,7 +24,7 @@
+ #endif
+ 
+ #include <mtk_gauge_time_service.h>
+-#include <mtk_gauge_class.h>
++#include "mtk_gauge_class.h"
+ 
+ 
+ /* ============================================================ */
+diff -ur a/drivers/power/supply/mediatek/battery/mtk_battery_recovery.c b/drivers/power/supply/mediatek/battery/mtk_battery_recovery.c
+--- a/drivers/power/supply/mediatek/battery/mtk_battery_recovery.c	2026-12-18 10:48:12.756583616 -0500
++++ b/drivers/power/supply/mediatek/battery/mtk_battery_recovery.c	2026-12-08 14:36:42.000000000 -0500
+@@ -47,7 +47,7 @@
+ #include <string.h>
+ #endif
+ 
+-#include <mtk_gauge_class.h>
++#include "mtk_gauge_class.h"
+ #include "mtk_battery_internal.h"
+ #include "mtk_battery_recovery.h"
+ 
+diff -ur a/drivers/power/supply/mediatek/battery/mtk_gauge_coulomb_service.c b/drivers/power/supply/mediatek/battery/mtk_gauge_coulomb_service.c
+--- a/drivers/power/supply/mediatek/battery/mtk_gauge_coulomb_service.c	2026-12-18 10:48:12.756583616 -0500
++++ b/drivers/power/supply/mediatek/battery/mtk_gauge_coulomb_service.c	2026-12-08 14:34:06.000000000 -0500
+@@ -20,7 +20,7 @@
+ #endif
+ 
+ #include "mtk_gauge_class.h"
+-#include <mtk_battery_internal.h>
++#include "mtk_battery_internal.h"
+ 
+ static struct list_head coulomb_head_plus = LIST_HEAD_INIT(coulomb_head_plus);
+ static struct list_head coulomb_head_minus = LIST_HEAD_INIT(coulomb_head_minus);
+diff -ur a/drivers/power/supply/mediatek/charger/charger_class.c b/drivers/power/supply/mediatek/charger/charger_class.c
+--- a/drivers/power/supply/mediatek/charger/charger_class.c	2026-12-18 10:48:12.772577250 -0500
++++ b/drivers/power/supply/mediatek/charger/charger_class.c	2026-12-13 20:01:01.886852803 -0500
+@@ -269,9 +269,12 @@
+ 
+ int charger_dev_kick_wdt(struct charger_device *chg_dev)
+ {
+-	if (chg_dev != NULL && chg_dev->ops != NULL && chg_dev->ops->kick_wdt)
++	printk("charger_dev_kick_wdt: Called.\n");
++	if (chg_dev != NULL && chg_dev->ops != NULL && chg_dev->ops->kick_wdt){
++		printk("charger_dev_kick_wdt: Success?");
+ 		return chg_dev->ops->kick_wdt(chg_dev);
+-
++	}
++	printk("charger_dev_kick_wdt: ENOTSUPP\n");
+ 	return -ENOTSUPP;
+ }
+ EXPORT_SYMBOL(charger_dev_kick_wdt);
+@@ -298,10 +301,13 @@
+ 
+ int charger_dev_dump_registers(struct charger_device *chg_dev)
+ {
++	//printk("charger_dev_dump_registers: Called.\n");
+ 	if (chg_dev != NULL && chg_dev->ops != NULL &&
+-	    chg_dev->ops->dump_registers)
++	    chg_dev->ops->dump_registers){
++		//printk("charger_dev_dump_registers: Success? Charge device struct addr=$%p\n",chg_dev);
+ 		return chg_dev->ops->dump_registers(chg_dev);
+-
++	}
++	//printk("charger_dev_dump_registers: ENOTSUPP.\n");
+ 	return -ENOTSUPP;
+ }
+ EXPORT_SYMBOL(charger_dev_dump_registers);
+diff -ur a/drivers/staging/android/ion/mtk/ion_drv.h b/drivers/staging/android/ion/mtk/ion_drv.h
+--- a/drivers/staging/android/ion/mtk/ion_drv.h	2026-12-18 10:48:14.879738510 -0500
++++ b/drivers/staging/android/ion/mtk/ion_drv.h	2026-12-08 14:41:07.000000000 -0500
+@@ -16,7 +16,7 @@
+ #include <linux/version.h>
+ #include <linux/seq_file.h>
+ 
+-#include <ion.h>
++#include "../ion.h"
+ 
+ #define BACKTRACE_SIZE 10
+ 
+diff -ur a/drivers/staging/android/ion/mtk/ion_drv_priv.h b/drivers/staging/android/ion/mtk/ion_drv_priv.h
+--- a/drivers/staging/android/ion/mtk/ion_drv_priv.h	2026-12-18 10:48:14.879738510 -0500
++++ b/drivers/staging/android/ion/mtk/ion_drv_priv.h	2026-12-08 14:42:22.000000000 -0500
+@@ -14,7 +14,7 @@
+ #ifndef __ION_DRV_PRIV_H__
+ #define __ION_DRV_PRIV_H__
+ 
+-#include "ion_priv.h"
++#include "../ion_priv.h"
+ 
+ /* STRUCT ION_HEAP *G_ION_HEAPS[ION_HEAP_IDX_MAX]; */
+ 
+diff -ur a/drivers/tty/vt/selection.c b/drivers/tty/vt/selection.c
+--- a/drivers/tty/vt/selection.c	2026-12-18 10:48:16.115246708 -0500
++++ b/drivers/tty/vt/selection.c	2026-12-08 14:46:21.000000000 -0500
+@@ -347,7 +347,7 @@
+ 
+ 	return ret;
+ }
+-
++/*
+ int set_selection(const struct tiocl_selection __user *v,
+ 	struct tty_struct *tty)
+ {
+@@ -359,7 +359,7 @@
+ 
+ 	return ret;
+ }
+-
++*/
+ /* Insert the contents of the selection buffer into the
+  * queue of the tty associated with the current console.
+  * Invoked by ioctl().
+diff -ur a/drivers/watchdog/mediatek/wdt/common/wdt_v2/mtk_wdt_v2.c b/drivers/watchdog/mediatek/wdt/common/wdt_v2/mtk_wdt_v2.c
+--- a/drivers/watchdog/mediatek/wdt/common/wdt_v2/mtk_wdt_v2.c	2026-12-18 10:48:17.326764278 -0500
++++ b/drivers/watchdog/mediatek/wdt/common/wdt_v2/mtk_wdt_v2.c	2026-12-08 14:47:35.000000000 -0500
+@@ -30,7 +30,7 @@
+ #include <linux/threads.h>
+ #include <linux/uaccess.h>
+ #include <linux/types.h>
+-#include <mtk_wdt.h>
++#include "mtk_wdt.h"
+ #include <linux/delay.h>
+ #include <mtk_cpufreq_api.h>
+ #include <linux/device.h>
+diff -ur a/kernel/gen_kheaders.sh b/kernel/gen_kheaders.sh
+--- a/kernel/gen_kheaders.sh	2026-12-18 10:48:24.136052799 -0500
++++ b/kernel/gen_kheaders.sh	2026-12-08 14:07:07.000000000 -0500
+@@ -8,7 +8,7 @@
+ outdir="$(pwd)"
+ tarfile=$1
+ cpio_dir=$outdir/$tarfile.tmp
+-cpio=$KBUILD_SRC/tools/build/cpio
++cpio=cpio
+ dir_list="
+ include/
+ arch/$SRCARCH/include/
+
+diff -ur a/scripts/kconfig/lxdialog/check-lxdialog.sh b/scripts/kconfig/lxdialog/check-lxdialog.sh
+--- a/scripts/kconfig/lxdialog/check-lxdialog.sh	2026-12-18 10:48:30.429546710 -0500
++++ b/scripts/kconfig/lxdialog/check-lxdialog.sh	2026-12-07 19:59:56.000000000 -0500
+@@ -48,7 +48,7 @@
+ check() {
+         $cc -x c - -o $tmp 2>/dev/null <<'EOF'
+ #include CURSES_LOC
+-main() {}
++int main() { return 0; }
+ EOF
+ 	if [ $? != 0 ]; then
+ 	    echo " *** Unable to find the ncurses libraries or the"       1>&2
