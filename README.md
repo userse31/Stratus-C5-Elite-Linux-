@@ -43,7 +43,7 @@ I have tested the custom kernel under Android though. Everything works except:
 
 - Only the "xingbangda_jd9161z_fwvgap_dsi_vdo_boe545" LCM driver works. There are three other LCM drivers the stock kernel comes with: "xingbangda_gc9503v_fwvgap_dsi_vdo_boe545", "xingbangda_jd9161z_fwvgap_dsi_vdo_inx545_h55", and "xingbangda_st7701s_fwvgap_dsi_vdo_boe545_ips". This hints that the Status C5 Elite has a few bill-of-material variants with different LCDs in them. Unlike the cameras, there is a decent chance I'll come back and decompile those.
 
-- **I2C doesn't work.** This sucks because the touchscreen and sensors rely on that. I have no idea how to fix this one.
+- ~~**I2C doesn't work.** This sucks because the touchscreen and sensors rely on that. I have no idea how to fix this one.~~ I2C does work, it just doesn't have the drivers for multiple of the things.
 
 - **The phone doesn't charge when booted up.** This also sucks, although it might be related to I2C not working so the kernel can't talk to the power management IC. But then like..... If it can't talk to the power management IC, then how the hell is it still able to get the battery percentage!?
 
