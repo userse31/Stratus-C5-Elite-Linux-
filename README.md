@@ -33,7 +33,7 @@ Multiple days were spend just trying to get "pmbootstrap" happy and working. It 
 
 # Project Stage.
 
-The phone will boot the custom kernel and I've convinced "pmbootstrap" to compile the kernel inside its Alpine Linux chroot session. The Micro USB B connector on the phone broke so I'm waiting on replacement connectors to arrive, otherwise I would've tried booting Nura's minimal console ramdisk on the phone already.
+The phone boots, including into Nura, but that does require manually packing the boot.img file.
 
 I have tested the custom kernel under Android though. Everything works except:
 
